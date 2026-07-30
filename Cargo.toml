@@ -1,0 +1,17 @@
+[package]
+name = "norae"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+color-eyre = "0.6.5"
+crossterm = "0.29.0"
+mpris = "2.1.0"
+ratatui = "0.30.2"
+rusqlite = { version = "0.40.1", features = ["bundled"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
