@@ -1,7 +1,7 @@
 use std::time::Duration;
 use mpris::{PlaybackStatus, Player};
-use crate::lyrics_state::LyricsState;
 
+#[derive(Debug)]
 pub struct MusicState {
     title: String,
     album: String,
@@ -9,19 +9,34 @@ pub struct MusicState {
     position: Duration,
     duration: Duration,
     status: PlaybackStatus,
-    lyrics: LyricsState
+    album_cover: String,
 }
 
-impl MusicState {
-
+impl Default for MusicState {
+    fn default() -> Self {
+        Self {
+            title: "Unknown Title".to_owned(),
+            album: "Unknown Album".to_owned(),
+            album_cover: "Unknown Album Cover".to_owned(),
+            artists: Vec::new(),
+            position: Duration::ZERO,
+            duration: Duration::ZERO,
+            status: PlaybackStatus::Stopped,        }
+    }
 }
 
+#[derive(Debug)]
 pub struct MprisClient{
     player:Player
 }
 
 impl MprisClient{
-    fn sync_music(&self, state:&mut MusicState) -> Result<(), mpris::DBusError>{
+    pub fn new(player: Player) -> Self {
+        Self { player }
+    }
+
+
+    pub fn sync_music(&self, state:&mut MusicState) -> Result<(), mpris::DBusError>{
         let metadata = self.player.get_metadata()?;
 
         state.title = metadata.title().unwrap_or("Unknown Title").to_owned();
@@ -30,6 +45,7 @@ impl MprisClient{
         state.position = self.player.get_position().unwrap_or_default();
         state.duration = metadata.length().unwrap_or_default();
         state.status = self.player.get_playback_status().unwrap_or(PlaybackStatus::Stopped);
+        state.album_cover = metadata.art_url().unwrap_or("Unknown").to_owned();
 
 
         Ok(())

@@ -1,29 +1,38 @@
 use std::io;
 
-use crossterm::event::{
-    self, Event, KeyCode, KeyEvent, KeyEventKind,
-};
+use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
 use ratatui::{
+    DefaultTerminal, Frame,
     buffer::Buffer,
     layout::{Constraint, Layout, Rect},
-    widgets::{Widget},
-    DefaultTerminal, Frame,
+    widgets::Widget,
 };
 
-
-use crate::widgets::progress::ProgressWidget;
+use crate::music_state::{MprisClient, MusicState};
 use crate::widgets::lyrics::LyricsWidget;
-use crate::widgets::track_info::TrackInfoWidget;
 use crate::widgets::music_visualizer::MusicWidget;
+use crate::widgets::progress::ProgressWidget;
+use crate::widgets::track_info::TrackInfoWidget;
 
-
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct App {
+    mpris_client: MprisClient,
+    music_state: MusicState,
     exit: bool,
 }
 
 impl App {
-    pub fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
+    pub fn new(mpris_client: MprisClient) -> Self {
+        Self {
+            mpris_client,
+            music_state: MusicState::default(),
+            exit: false,
+        }
+    }
+
+    pub fn run(&mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn std::error::Error>> {
+        self.mpris_client.sync_music(&mut self.music_state)?;
+
         while !self.exit {
             terminal.draw(|frame| self.draw(frame))?;
             self.handle_events()?;
@@ -38,9 +47,7 @@ impl App {
 
     fn handle_events(&mut self) -> io::Result<()> {
         match event::read()? {
-            Event::Key(key_event)
-                if key_event.kind == KeyEventKind::Press =>
-            {
+            Event::Key(key_event) if key_event.kind == KeyEventKind::Press => {
                 self.handle_key_event(key_event);
             }
             _ => {}
@@ -71,14 +78,8 @@ impl Widget for &App {
             │                             │
             └─────────────────────────────┘
         */
-        let [
-            progress_area,
-            main_area,
-        ] = Layout::vertical([
-            Constraint::Length(5),
-            Constraint::Min(5),
-        ])
-        .areas(area);
+        let [progress_area, main_area] =
+            Layout::vertical([Constraint::Length(5), Constraint::Min(5)]).areas(area);
 
         /*
             Następnie dzielimy main_area poziomo:
@@ -89,11 +90,9 @@ impl Widget for &App {
             │              │                      │
             └──────────────┴──────────────────────┘
         */
-        let [track_info_area, music_lyrics_area] = Layout::horizontal([
-            Constraint::Percentage(35),
-            Constraint::Percentage(65),
-        ])
-        .areas(main_area);
+        let [track_info_area, music_lyrics_area] =
+            Layout::horizontal([Constraint::Percentage(35), Constraint::Percentage(65)])
+                .areas(main_area);
 
         /*
             Następnie dzielimy MusicLyrics Pionowo:
@@ -106,7 +105,9 @@ impl Widget for &App {
             └─────────────────────────────┘
         */
 
-        let [music_area, lyrics_area] = Layout::vertical([Constraint::Percentage(20), Constraint::Percentage(80)]).areas(music_lyrics_area);
+        let [music_area, lyrics_area] =
+            Layout::vertical([Constraint::Percentage(20), Constraint::Percentage(80)])
+                .areas(music_lyrics_area);
 
         ProgressWidget.render(progress_area, buf);
         TrackInfoWidget.render(track_info_area, buf);

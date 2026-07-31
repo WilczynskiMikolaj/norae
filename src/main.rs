@@ -1,20 +1,21 @@
 // use std::io;
 
 use crate::app::App;
-use mpris::PlayerFinder;
-
+use crate::music_state::MprisClient;
 mod app;
-mod widgets;
+mod lyrics_client;
+mod lyrics_database;
 mod music_state;
-mod lyrics_state;
+mod widgets;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let finder = PlayerFinder::new()?;
+    let finder = mpris::PlayerFinder::new()?;
     let player = finder.find_active()?;
-    let p_metadata = player.get_metadata().unwrap();
+    let mpris = MprisClient::new(player);
 
-    println!("Connected to: {}", player.identity());
-    println!("Track title: {}", p_metadata.title().unwrap_or("Unknown"));
-    println!("Image url: {}", p_metadata.art_url().unwrap_or("Unknown"));
-    Ok(ratatui::run(|terminal| App::default().run(terminal))?)
+    let mut app = App::new(mpris);
+
+    ratatui::run(|terminal| app.run(terminal))?;
+
+    Ok(())
 }
