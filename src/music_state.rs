@@ -3,13 +3,13 @@ use mpris::{PlaybackStatus, Player};
 
 #[derive(Debug)]
 pub struct MusicState {
-    title: String,
-    album: String,
-    artists: Vec<String>,
-    position: Duration,
-    duration: Duration,
-    status: PlaybackStatus,
-    album_cover: String,
+    pub title: String,
+    pub album: String,
+    pub artists: Vec<String>,
+    pub position: Duration,
+    pub duration: Duration,
+    pub status: PlaybackStatus,
+    pub album_cover: String,
 }
 
 impl Default for MusicState {

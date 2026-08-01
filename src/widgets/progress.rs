@@ -1,16 +1,23 @@
 use ratatui::{
-    buffer::Buffer, layout::{Alignment, Constraint, Layout, Rect}, widgets::{LineGauge, Paragraph, Widget}
+    buffer::Buffer,
+    layout::{Alignment, Constraint, Layout, Rect},
+    style::{Color, Style},
+    symbols,
+    widgets::{LineGauge, Paragraph, Widget},
 };
-use ratatui::style::{Style, Color};
-use ratatui::{symbols};
 
 pub struct ProgressWidget;
 
 impl Widget for ProgressWidget {
     fn render(self, area: Rect, buf: &mut Buffer) {
-
-        let [current_time_area, gauge_area, song_time_area
-        ] = Layout::horizontal([Constraint::Length(3), Constraint::Length(7), Constraint::Min(10), Constraint::Length(7)]).spacing(1).areas(area);
+        let [current_time_area, gauge_area, song_time_area] =
+            Layout::horizontal([
+                Constraint::Length(5),
+                Constraint::Min(10),
+                Constraint::Length(5),
+            ])
+            .spacing(1)
+            .areas(area);
 
         Paragraph::new("00:00")
             .alignment(Alignment::Center)

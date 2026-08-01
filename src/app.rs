@@ -1,4 +1,7 @@
-use std::io;
+use std::{
+    io,
+    time::{Duration, Instant},
+};
 
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
 use ratatui::{
@@ -30,12 +33,28 @@ impl App {
         }
     }
 
-    pub fn run(&mut self, terminal: &mut DefaultTerminal) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn run(
+        &mut self,
+        terminal: &mut DefaultTerminal,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let refresh_time = Duration::from_millis(500);
+        let mut last_refresh = Instant::now();
+
         self.mpris_client.sync_music(&mut self.music_state)?;
 
         while !self.exit {
+            let timeout = refresh_time.saturating_sub(last_refresh.elapsed());
+
+            if event::poll(timeout)? {
+                self.handle_events()?;
+            }
+
+            if last_refresh.elapsed() >= refresh_time {
+                self.mpris_client.sync_music(&mut self.music_state)?;
+                last_refresh = Instant::now();
+            }
+
             terminal.draw(|frame| self.draw(frame))?;
-            self.handle_events()?;
         }
 
         Ok(())
@@ -68,50 +87,22 @@ impl App {
 
 impl Widget for &App {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        /*
-            Najpierw dzielimy cały ekran pionowo:
+        let [main_area, progress_area] =
+            Layout::vertical([Constraint::Min(5), Constraint::Length(5)]).areas(area);
 
-            ┌─────────────────────────────┐
-            │ Progress                    │
-            ├─────────────────────────────┤
-            │ Main                        │
-            │                             │
-            └─────────────────────────────┘
-        */
-        let [progress_area, main_area] =
-            Layout::vertical([Constraint::Length(5), Constraint::Min(5)]).areas(area);
-
-        /*
-            Następnie dzielimy main_area poziomo:
-
-            ┌──────────────┬──────────────────────┐
-            │ Track info   │ MusicLyrics          │
-            │              │                      │
-            │              │                      │
-            └──────────────┴──────────────────────┘
-        */
         let [track_info_area, music_lyrics_area] =
             Layout::horizontal([Constraint::Percentage(35), Constraint::Percentage(65)])
                 .areas(main_area);
-
-        /*
-            Następnie dzielimy MusicLyrics Pionowo:
-
-            ┌─────────────────────────────┐
-            │ Music                       │
-            ├─────────────────────────────┤
-            │ Lyrics                      │
-            │                             │
-            └─────────────────────────────┘
-        */
-
         let [music_area, lyrics_area] =
             Layout::vertical([Constraint::Percentage(20), Constraint::Percentage(80)])
                 .areas(music_lyrics_area);
 
-        ProgressWidget.render(progress_area, buf);
-        TrackInfoWidget.render(track_info_area, buf);
+        TrackInfoWidget {
+            music: &self.music_state,
+        }
+        .render(track_info_area, buf);
         MusicWidget.render(music_area, buf);
         LyricsWidget.render(lyrics_area, buf);
+        ProgressWidget.render(progress_area, buf);
     }
 }
