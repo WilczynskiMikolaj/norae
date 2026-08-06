@@ -26,15 +26,21 @@ impl Widget for TrackInfoWidget<'_> {
         ])
         .areas(area);
 
-        Paragraph::new(self.music.title.as_str().bold())
-            .style(Color::Green)
-            .render(title_area, buf);
+        Paragraph::new(
+            self.music
+                .title
+                .as_deref()
+                .unwrap_or("Unknown title")
+                .bold(),
+        )
+        .style(Color::Green)
+        .render(title_area, buf);
 
         Paragraph::new(artists)
             .style(Color::Gray)
             .render(artist_area, buf);
 
-        Paragraph::new(self.music.album.as_str())
+        Paragraph::new(self.music.album.as_deref().unwrap_or("Unknown album"))
             .style(Color::DarkGray)
             .render(album_area, buf);
     }
