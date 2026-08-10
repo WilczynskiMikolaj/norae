@@ -3,6 +3,7 @@
 use ratatui_image::picker::{Picker};
 
 use crate::app::App;
+use crate::lyrics_client::LyricsClient;
 use crate::media_client::MediaClient;
 use crate::music_state::MprisClient;
 mod app;
@@ -19,9 +20,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mpris = MprisClient::new(player);
     let media_client = MediaClient::new()?;
     let picker = Picker::from_query_stdio()?;
+    let lyrics_client = LyricsClient::new()?;
 
 
-    let mut app = App::new(mpris, media_client, picker);
+    let mut app = App::new(mpris, media_client, picker, lyrics_client);
 
     ratatui::run(|terminal| app.run(terminal))?;
 

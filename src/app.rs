@@ -12,10 +12,10 @@ use ratatui::{
 };
 use ratatui_image::{picker::Picker, protocol::StatefulProtocol};
 
-use crate::widgets::lyrics::LyricsWidget;
 use crate::widgets::music_visualizer::MusicWidget;
 use crate::widgets::progress::ProgressWidget;
 use crate::widgets::track_info::TrackInfoWidget;
+use crate::{lyrics_client::LyricsClient, widgets::lyrics::LyricsWidget};
 use crate::{
     media_client::MediaClient,
     music_state::{MprisClient, MusicState},
@@ -30,14 +30,21 @@ pub struct App {
     media_client: MediaClient,
     image_picker: Picker,
     cover_image: Option<StatefulProtocol>,
+    lyrics_client: LyricsClient,
     exit: bool,
 }
 
 impl App {
-    pub fn new(mpris_client: MprisClient, media_client: MediaClient, picker: Picker) -> Self {
+    pub fn new(
+        mpris_client: MprisClient,
+        media_client: MediaClient,
+        picker: Picker,
+        lyrics_client: LyricsClient,
+    ) -> Self {
         Self {
             mpris_client,
             music_state: MusicState::default(),
+            lyrics_client: lyrics_client,
             media_client: media_client,
             image_picker: picker,
             cover_image: None,
@@ -54,6 +61,8 @@ impl App {
 
         self.mpris_client.sync_music(&mut self.music_state)?;
         self.fetch_album_cover()?;
+        self.lyrics_client
+            .fetch_lyrics(&self.music_state, &self.media_client)?;
 
         while !self.exit {
             let timeout = refresh_time.saturating_sub(last_refresh.elapsed());
@@ -70,6 +79,15 @@ impl App {
                 if prev_art_url != self.music_state.album_cover {
                     self.fetch_album_cover()?;
                 }
+
+                // When song starts get lyrics
+                // We ask sqlite czy ma informacje o tej piosence
+                // If yes then we just have lyrics
+                // If no we ask the lrclib or lyrics and then we add  the song to the databse
+                // To display lyrics we get trim the synced lyrics text to get timestamps, also would be nice to add these elements to the vector so that we can easily display them
+                // When we have these timestamps we compare them to current position and we display the lyrics that are the closest to the current timestamp
+                // We can also change the refresh timestamp so that
+                // !! Sprawdzmy czy jeszcze mpris to spotify bo w innym przypadku nie ma sensu przeciez spprawdzac czego kolwiek
 
                 last_refresh = Instant::now();
             }
@@ -96,7 +114,12 @@ impl App {
             Layout::vertical([Constraint::Percentage(65), Constraint::Min(3)])
                 .areas(track_info_area);
 
-        frame.render_widget(LyricsWidget, lyrics_area);
+        frame.render_widget(
+            LyricsWidget {
+                lyrics: self.lyrics_client.lyrics(),
+            },
+            lyrics_area,
+        );
         frame.render_widget(MusicWidget, music_area);
 
         if let Some(album_cover) = self.cover_image.as_mut() {
